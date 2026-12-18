@@ -1,5 +1,6 @@
 # Rate Limiter
 
+Desafio técnico Rate Limiter para curso Pós GoExpert FullCycle.
 Middleware HTTP em Go que limita requisições por IP ou por token `API_KEY`, usando Redis para contagem e bloqueio. A regra de negócio fica no caso de uso; a persistência é isolada por uma estratégia, permitindo substituir o Redis sem alterar o middleware.
 
 ## Executar com Docker Compose
