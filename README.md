@@ -59,9 +59,9 @@ you have reached the maximum number of requests or actions allowed within a cert
 
 - `internal/entity`: contrato da estratégia de rate limit.
 - `internal/usecase`: política de seleção entre token e IP.
-- `internal/infra/redis`: estratégia Redis com operação Lua atômica para contar, expirar janelas e aplicar bloqueios.
+- `internal/infra/redis`: estratégia Redis para contar, expirar janelas e aplicar bloqueios.
 - `internal/infra/web`: middleware HTTP, desacoplado do mecanismo de persistência.
 - `configs`: leitura e validação de configuração.
 - `cmd/ratelimiter`: composição das dependências e inicialização do servidor.
 
-Para trocar a persistência, implemente `entity.RateLimitStrategy` em um novo pacote de infraestrutura e injete a nova implementação na inicialização em `cmd/ratelimiter`. A implementação deve garantir de forma atômica a contagem por janela e o bloqueio para funcionar corretamente com múltiplas instâncias da aplicação.
+Para trocar a persistência, implemente `entity.RateLimitStrategy` em um novo pacote de infraestrutura e injete a nova implementação na inicialização em `cmd/ratelimiter`. A implementação deve garantir a contagem por janela e o bloqueio para funcionar corretamente com múltiplas instâncias da aplicação.

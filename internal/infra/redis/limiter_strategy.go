@@ -28,7 +28,7 @@ end
 return 1
 `)
 
-// LimiterStrategy aplica atomicamente limites por janela fixa e bloqueios temporários no Redis.
+// LimiterStrategy aplica limites por janela fixa e bloqueios temporários no Redis.
 type LimiterStrategy struct {
 	client redis.UniversalClient
 	prefix string

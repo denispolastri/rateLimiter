@@ -8,7 +8,7 @@ import (
 	"github.com/denispolastri/rateLimiter/internal/entity"
 )
 
-// AllowRequest aplica a precedência do token e delega a contagem atômica à estratégia.
+// AllowRequest aplica a precedência do token e delega a contagem à estratégia.
 type AllowRequest struct {
 	strategy      entity.RateLimitStrategy
 	ipLimit       int
