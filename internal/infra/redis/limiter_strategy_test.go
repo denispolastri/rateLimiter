@@ -1,9 +1,13 @@
 package redis
 
 import (
+	"bytes"
 	"context"
 	"fmt"
+	"io"
+	"log"
 	"os"
+	"strings"
 	"testing"
 	"time"
 
@@ -28,7 +32,9 @@ func TestLimiterStrategyCountsAndBlocks(t *testing.T) {
 		t.Skipf("Redis unavailable; skipping strategy integration test: %v", err)
 	}
 
-	strategy, err := NewLimiterStrategy(client)
+	var output bytes.Buffer
+	logger := log.New(io.MultiWriter(os.Stdout, &output), "", 0)
+	strategy, err := NewLimiterStrategy(client, logger)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -61,6 +67,18 @@ func TestLimiterStrategyCountsAndBlocks(t *testing.T) {
 	}
 	if !allowed {
 		t.Fatal("request should be allowed after window and block expiry")
+	}
+
+	logs := output.String()
+	for _, expected := range []string{
+		"Redis counter created and window expiry set:",
+		"Redis request allowed:",
+		"Redis block applied:",
+		"active block exists",
+	} {
+		if !strings.Contains(logs, expected) {
+			t.Errorf("missing Redis action log %q in %q", expected, logs)
+		}
 	}
 }
 

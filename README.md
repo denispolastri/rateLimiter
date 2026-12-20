@@ -33,7 +33,7 @@ Uma cópia de referência das variáveis está em `.env.example`. O Compose lê 
 | `HTTP_ADDRESS` | `:8080` | Endereço de escuta do servidor HTTP |
 | `RATE_LIMIT` | `10` | Máximo de requisições por segundo para cada IP |
 | `TOKEN_LIMITS` | vazio | Limites por token, no formato `token=limite,outro-token=limite` |
-| `BLOCK_DURATION` | `5m` | Duração do bloqueio após exceder o limite (`time.ParseDuration`) |
+| `BLOCK_DURATION` | `15s` | Duração do bloqueio após exceder o limite (`time.ParseDuration`) |
 | `REDIS_ADDR` | `localhost:6379` | Endereço do Redis |
 | `REDIS_PASSWORD` | vazio | Senha do Redis |
 | `REDIS_DB` | `0` | Índice do banco Redis |
@@ -54,6 +54,8 @@ Ao exceder o limite, o Redis bloqueia a chave correspondente pelo período confi
 ```text
 you have reached the maximum number of requests or actions allowed within a certain time frame
 ```
+
+Durante a execução, o console do servidor registra a inicialização, cada requisição HTTP, a política aplicada (IP ou token), a decisão do limitador e as operações relevantes no Redis, como incremento do contador, expiração da janela e aplicação/consulta de bloqueio. Os logs não incluem o valor do token.
 
 ## Organização e estratégias
 

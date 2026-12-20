@@ -1,12 +1,14 @@
 package web
 
 import (
+	"bytes"
 	"context"
 	"errors"
 	"io"
 	"log"
 	"net/http"
 	"net/http/httptest"
+	"os"
 	"strings"
 	"testing"
 )
@@ -24,7 +26,9 @@ func (l staticLimiter) Execute(context.Context, string, string) (bool, error) {
 
 // TestMiddlewareReturnsExact429 verifica se requisições bloqueadas recebem a resposta exigida.
 func TestMiddlewareReturnsExact429(t *testing.T) {
-	middleware := NewRateLimitMiddleware(staticLimiter{allowed: false}, log.New(io.Discard, "", 0))
+	var output bytes.Buffer
+	logger := log.New(io.MultiWriter(os.Stdout, &output), "", 0)
+	middleware := NewRateLimitMiddleware(staticLimiter{allowed: false}, logger)
 	next := http.HandlerFunc(func(http.ResponseWriter, *http.Request) {
 		t.Fatal("blocked request reached the next handler")
 	})
@@ -39,11 +43,16 @@ func TestMiddlewareReturnsExact429(t *testing.T) {
 	if got := response.Body.String(); got != blockedMessage {
 		t.Fatalf("got body %q, want exact message %q", got, blockedMessage)
 	}
+	if !strings.Contains(output.String(), "HTTP request rejected: method=GET, path=/, status=429") {
+		t.Fatalf("missing rejection log: %q", output.String())
+	}
 }
 
 // TestMiddlewareReturnsServerErrorWhenLimiterFails verifica se falhas do limitador retornam erro.
 func TestMiddlewareReturnsServerErrorWhenLimiterFails(t *testing.T) {
-	middleware := NewRateLimitMiddleware(staticLimiter{err: errors.New("Redis unavailable")}, log.New(io.Discard, "", 0))
+	var output bytes.Buffer
+	logger := log.New(io.MultiWriter(os.Stdout, &output), "", 0)
+	middleware := NewRateLimitMiddleware(staticLimiter{err: errors.New("Redis unavailable")}, logger)
 	response := httptest.NewRecorder()
 	middleware.Wrap(http.HandlerFunc(func(http.ResponseWriter, *http.Request) {
 		t.Fatal("failed limiter request reached the next handler")
@@ -54,5 +63,29 @@ func TestMiddlewareReturnsServerErrorWhenLimiterFails(t *testing.T) {
 	}
 	if !strings.HasPrefix(response.Body.String(), "internal server error") {
 		t.Fatalf("unexpected error body: %q", response.Body.String())
+	}
+	if !strings.Contains(output.String(), "HTTP request failed in rate limiter:") {
+		t.Fatalf("missing failure log: %q", output.String())
+	}
+}
+
+func TestMiddlewareLogsAllowedRequest(t *testing.T) {
+	var output bytes.Buffer
+	logger := log.New(io.MultiWriter(os.Stdout, &output), "", 0)
+	middleware := NewRateLimitMiddleware(staticLimiter{allowed: true}, logger)
+	called := false
+	next := http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
+		called = true
+		w.WriteHeader(http.StatusNoContent)
+	})
+	response := httptest.NewRecorder()
+
+	middleware.Wrap(next).ServeHTTP(response, httptest.NewRequest(http.MethodGet, "/", nil))
+
+	if !called || response.Code != http.StatusNoContent {
+		t.Fatalf("allowed request did not reach next handler: called=%t, status=%d", called, response.Code)
+	}
+	if !strings.Contains(output.String(), "HTTP request allowed: method=GET, path=/") {
+		t.Fatalf("missing allow log: %q", output.String())
 	}
 }

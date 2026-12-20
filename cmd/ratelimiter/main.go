@@ -25,6 +25,15 @@ func main() {
 	if err != nil {
 		logger.Fatalf("load configuration: %v", err)
 	}
+	logger.Printf(
+		"configuration loaded: HTTP address=%s, Redis address=%s, Redis DB=%d, IP limit=%d, token policies=%d, block duration=%s",
+		cfg.HTTPAddress,
+		cfg.RedisAddress,
+		cfg.RedisDatabase,
+		cfg.IPLimit,
+		len(cfg.TokenLimits),
+		cfg.BlockDuration,
+	)
 
 	client := redis.NewClient(&redis.Options{
 		Addr:     cfg.RedisAddress,
@@ -37,21 +46,25 @@ func main() {
 		}
 	}()
 
+	logger.Printf("connecting to Redis at %s (DB %d)", cfg.RedisAddress, cfg.RedisDatabase)
 	ctx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
 	if err := client.Ping(ctx).Err(); err != nil {
 		cancel()
 		logger.Fatalf("connect to Redis: %v", err)
 	}
 	cancel()
+	logger.Printf("Redis connection established")
 
-	strategy, err := redisstrategy.NewLimiterStrategy(client)
+	strategy, err := redisstrategy.NewLimiterStrategy(client, logger)
 	if err != nil {
 		logger.Fatalf("create Redis strategy: %v", err)
 	}
-	limiter, err := usecase.NewAllowRequest(strategy, cfg.IPLimit, cfg.TokenLimits, cfg.BlockDuration)
+	logger.Printf("Redis rate-limit strategy initialized")
+	limiter, err := usecase.NewAllowRequest(strategy, cfg.IPLimit, cfg.TokenLimits, cfg.BlockDuration, logger)
 	if err != nil {
 		logger.Fatalf("create rate limiter: %v", err)
 	}
+	logger.Printf("rate limiter initialized")
 
 	middleware := web.NewRateLimitMiddleware(limiter, logger)
 	mux := http.NewServeMux()
@@ -82,10 +95,13 @@ func main() {
 			logger.Fatalf("HTTP server failed: %v", err)
 		}
 	case <-signals:
+		logger.Printf("shutdown signal received")
 		shutdownCtx, shutdownCancel := context.WithTimeout(context.Background(), 5*time.Second)
 		defer shutdownCancel()
 		if err := server.Shutdown(shutdownCtx); err != nil {
 			logger.Printf("shut down HTTP server: %v", err)
+		} else {
+			logger.Printf("HTTP server shut down")
 		}
 	}
 }
