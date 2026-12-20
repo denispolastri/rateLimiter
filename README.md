@@ -57,6 +57,34 @@ you have reached the maximum number of requests or actions allowed within a cert
 
 Durante a execução, o console do servidor registra a inicialização, cada requisição HTTP, a política aplicada (IP ou token), a decisão do limitador e as operações relevantes no Redis, como incremento do contador, expiração da janela e aplicação/consulta de bloqueio. Os logs não incluem o valor do token.
 
+## Testar o limite com `curl`
+
+Inicie o servidor com limite de duas requisições por segundo. O token `premium-teste` terá limite próprio; tokens não configurados usarão o limite por IP:
+
+```sh
+RATE_LIMIT=2 TOKEN_LIMITS=premium-teste=2 BLOCK_DURATION=5s go run ./cmd/ratelimiter
+```
+
+Em outro terminal, execute cada bloco para testar um cenário. Em cada bloco, as duas primeiras respostas devem ser `200` e a terceira `429`:
+
+Token configurado (política por token):
+
+```sh
+for i in 1 2 3; do
+  curl -i -H 'API_KEY: premium-teste' http://localhost:8080/
+done
+```
+
+Token não configurado (fallback para política por IP):
+
+```sh
+for i in 1 2 3; do
+  curl -i -H 'API_KEY: outro-token' http://localhost:8080/
+done
+```
+
+O token configurado e o limite por IP usam contadores independentes. Aguarde o bloqueio de cinco segundos expirar antes de repetir o mesmo cenário.
+
 ## Organização e estratégias
 
 - `internal/entity`: contrato da estratégia de rate limit.
